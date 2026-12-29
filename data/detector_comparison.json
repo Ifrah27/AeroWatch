@@ -1,0 +1,12 @@
+{
+ "frames": 33,
+ "min_confidence": 0.35,
+ "aerial": {
+  "vehicle": 1530,
+  "person": 325
+ },
+ "general": {
+  "vehicle": 1071,
+  "person": 30
+ }
+}

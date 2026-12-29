@@ -1,0 +1,88 @@
+{
+  "cooldown_sec": 1800,
+  "memory": {"visit_gap_sec": 2400, "miss_tolerance": 1},
+  "windows": {
+    "after_hours": ["17:00", "07:00"],
+    "night": ["22:00", "06:00"]
+  },
+  "rules": [
+    {
+      "id": "fire_or_smoke", "type": "keyword", "severity": "high", "category": "safety",
+      "keywords": ["smoke", "flames", "on fire", "fire broke"],
+      "message": "Possible fire at {location}, {clock}.",
+      "recommendation": "Call the fire service now and keep the drone at a safe distance upwind to watch the spread."
+    },
+    {
+      "id": "person_down", "type": "keyword", "severity": "high", "category": "safety",
+      "keywords": ["lying on the ground", "collapsed", "injured", "fighting", "forced entry", "climbing the fence"],
+      "message": "Possible emergency at {location}, {clock}.",
+      "recommendation": "Send a guard to {location} immediately and hold the drone overhead."
+    },
+    {
+      "id": "loitering_at_night", "type": "dwell", "severity": "high", "window": "night",
+      "objects": ["person"], "min_sec": 60, "min_frames": 2,
+      "message": "{subject} loitering at {location}, {clock}.",
+      "recommendation": "Send a guard to {location} and keep the drone on the person until they are identified."
+    },
+    {
+      "id": "person_at_night", "type": "presence", "severity": "medium", "window": "night",
+      "objects": ["person"],
+      "message": "{subject} on site at night at {location}, {clock}.",
+      "recommendation": "Check the guard roster and revisit {location} within a minute."
+    },
+    {
+      "id": "vehicle_at_night", "type": "presence", "severity": "high", "window": "night",
+      "objects": ["car", "truck", "van", "bus", "motorcycle"], "except_locations": ["main parking"],
+      "message": "{subject} at {location} at night, {clock}.",
+      "recommendation": "Confirm whether this vehicle is authorised and follow it with the drone."
+    },
+    {
+      "id": "lingering_after_hours", "type": "dwell", "severity": "medium", "window": "after_hours",
+      "zone_kinds": ["entrance"], "objects": ["person"], "min_sec": 100, "min_frames": 3,
+      "message": "{subject} lingering at {location} after closing, {clock}.",
+      "recommendation": "People have stayed at the entrance for {duration}. Ask the front desk whether late visitors are expected."
+    },
+    {
+      "id": "gathering", "type": "presence", "severity": "low",
+      "objects": ["person"], "min_count": 7, "except_locations": ["main parking"],
+      "message": "{subject} gathered at {location}, {clock}.",
+      "recommendation": "Check that an event or bus pickup is scheduled. If not, send staff to look."
+    },
+    {
+      "id": "people_on_road", "type": "presence", "severity": "medium", "category": "safety",
+      "zone_kinds": ["road"], "objects": ["person"], "min_count": 3,
+      "message": "{subject} standing on {location}, {clock}.",
+      "recommendation": "Ask them to move to the footpath or have staff slow incoming traffic."
+    },
+    {
+      "id": "bus_off_route", "type": "presence", "severity": "low",
+      "objects": ["bus"], "except_locations": ["bus station", "access road"],
+      "message": "{subject} off its usual route at {location}, {clock}.",
+      "recommendation": "Direct the driver to the bus station."
+    },
+    {
+      "id": "vehicle_waiting", "type": "dwell", "severity": "low",
+      "zone_kinds": ["entrance"], "objects": ["truck", "van", "car"], "min_sec": 110, "min_frames": 3, "per_object": true,
+      "message": "{subject} waiting in the drop-off loop at {location}, {clock}.",
+      "recommendation": "The drop-off loop has been occupied for {duration}. Ask the driver to move to main parking."
+    },
+    {
+      "id": "repeat_visit", "type": "repeat", "severity": "medium",
+      "objects": ["truck", "van"], "min_visits": 2, "except_locations": ["main parking"],
+      "message": "{subject} is back at {location}, {clock} (visit {count} today).",
+      "recommendation": "Compare the visits and confirm the driver has business on site."
+    },
+    {
+      "id": "low_altitude", "type": "telemetry", "severity": "high", "category": "safety",
+      "field": "altitude_m", "below": 15,
+      "message": "Drone at {altitude} m over {location}, {clock}, below the safe minimum.",
+      "recommendation": "Climb above 15 m to clear buildings and trees."
+    },
+    {
+      "id": "low_battery", "type": "telemetry", "severity": "medium", "category": "safety",
+      "field": "battery_pct", "below": 20,
+      "message": "Drone battery at {battery}% over {location}, {clock}.",
+      "recommendation": "Return the drone to the dock and hand over to fixed cameras."
+    }
+  ]
+}

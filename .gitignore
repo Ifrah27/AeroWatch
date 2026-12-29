@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.vercel/
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+data/raw/
+data/source/
+data/preview/
+data/cache/
+data/*.tmp
+runs/
+*.pt
+frontend/node_modules/
+frontend/dist/

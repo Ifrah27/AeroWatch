@@ -1,0 +1,10 @@
+.env
+*.pt
+frontend/node_modules
+frontend/dist
+data/raw
+data/source
+data/preview
+data/cache
+**/__pycache__
+.git
