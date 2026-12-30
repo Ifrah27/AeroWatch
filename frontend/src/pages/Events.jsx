@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { Crop, Empty, PageHead, Panel, Thumb } from "../components.jsx";
+import { Crop, Empty, PageHead, Panel } from "../components.jsx";
 import { cap, count, downloadCsv } from "../lib.js";
 import { useStore } from "../store.js";
 
 export default function Events() {
-  const { data, byId, locations, openFrame, scenario } = useStore();
+  const { data, locations, openFrame, scenario } = useStore();
   const [q, setQ] = useState("");
   const [type, setType] = useState("");
   const [loc, setLoc] = useState("");
@@ -50,9 +50,7 @@ export default function Events() {
                 <div className="log-text">
                   <strong>{e.message}</strong>
                   {e.context && <p className="muted">{e.context}</p>}
-                  <div className="chips"><span className="tag">{cap(e.kind)}</span><span className="tag">{cap(e.location)}</span><span className="tag">{cap(e.object_type)}</span></div>
                 </div>
-                <Thumb frame={byId[e.frame_id]} />
               </button>
             </li>))}
         </ul>}

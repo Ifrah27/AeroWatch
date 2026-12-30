@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Pause, Play, RotateCcw, SkipForward, FastForward } from "lucide-react";
-import { Line, LineChart, ResponsiveContainer, YAxis } from "recharts";
 import VideoPlayer from "../VideoPlayer.jsx";
-import { Analysis, Counts, Empty, ObjectList, EventList, FrameView, PageHead, Panel, Severity, SiteMap } from "../components.jsx";
+import { Counts, Empty, ObjectList, EventList, FrameView, PageHead, Panel, Severity, SiteMap } from "../components.jsx";
 import { api, cap, count } from "../lib.js";
 import { EMPTY_REPLAY, useStore } from "../store.js";
 
@@ -122,25 +121,23 @@ export default function Live() {
               {mode === "video" && clip ? <VideoPlayer clip={clip} /> : <FrameView frame={f} />}
               {fresh && <button className={`toast sev-bg-${fresh.severity}`} onClick={() => setFresh(null)}>{fresh.message}</button>}
             </div>
-            <Analysis frame={f} />
+            <p className="lead">{f.description}</p>
             <Counts counts={f.counts} />
             <ObjectList key={f.id} frame={f} limit={4} />
-          </div> : <Empty>Press Play to start feeding frames to the analyst.</Empty>}
+          </div> : <Empty>Press Play to start the patrol.</Empty>}
         </Panel>
-        {f && <div className="telemetry">
-          {[["Altitude", f.altitude, "m", "altitude", "#2563eb"], ["Battery", f.battery, "%", "battery", "#0d9488"]].map(([n, v, u, k, c]) => (
-            <div className="stat" key={k}>
-              <span>{n}</span><strong>{v}{u === "%" ? u : ` ${u}`}</strong>
-              <ResponsiveContainer width="100%" height={40}>
-                <LineChart data={state.track}><YAxis hide domain={["dataMin - 2", "dataMax + 2"]} /><Line dataKey={k} stroke={c} dot={false} strokeWidth={2} isAnimationActive={false} /></LineChart>
-              </ResponsiveContainer>
-            </div>
-          ))}
-          <div className="stat"><span>Objects in view</span><strong>{f.objects.length}</strong><small>{cap(f.context.period)}</small></div>
-        </div>}
-        <Panel title="Send a custom frame">
-          <Inject total={pos} current={f} onSend={(i) => { setPlaying(false); if (replay.injected.length >= 50) return setError("Limit of 50 custom frames reached. Restart the replay to add more."); setReplay((r) => ({ ...r, injected: [...r.injected, i] })); }} />
-        </Panel>
+        {f && <p className="status-line">
+          <span>Altitude {f.altitude} m</span>
+          <span>Battery {f.battery}%</span>
+          <span>{count(f.objects.length, "object")}</span>
+          {f.context?.period && <span>{cap(f.context.period)}</span>}
+        </p>}
+        <details className="panel disclose">
+          <summary>Send a custom frame</summary>
+          <div className="panel-body">
+            <Inject total={pos} current={f} onSend={(i) => { setPlaying(false); if (replay.injected.length >= 50) return setError("Limit of 50 custom frames reached. Restart the replay to add more."); setReplay((r) => ({ ...r, injected: [...r.injected, i] })); }} />
+          </div>
+        </details>
       </div>
       <div className="stack">
         <Panel title="Drone position"><SiteMap active={f?.location} alertCounts={alertCounts} /></Panel>

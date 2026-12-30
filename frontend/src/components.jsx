@@ -161,22 +161,6 @@ export function ObjectList({ frame, limit = 6, focus, onFocus, only }) {
   );
 }
 
-export function Analysis({ frame, compact }) {
-  const notes = frame.context?.notes || [];
-  return (
-    <div className="analysis">
-      {frame.activity && <h3>{cap(frame.activity)}</h3>}
-      {frame.image && <p className="lead">{frame.description}</p>}
-      {!compact && <div className="analysis-cols">
-        {frame.highlights?.length > 0 && <div><h4>Observations</h4><ul>{frame.highlights.map((h) => <li key={h}>{cap(h)}</li>)}</ul></div>}
-        {notes.length > 0 && <div><h4>Context from earlier</h4><ul>{notes.map((h) => <li key={h}>{h}</li>)}</ul></div>}
-      </div>}
-      {compact && notes.length > 0 && <p className="muted">{notes.slice(0, 2).join(" ")}</p>}
-      {!compact && frame.assessment && <div className="reco"><h4>Analyst assessment</h4><p>{frame.assessment}</p></div>}
-    </div>
-  );
-}
-
 export function FrameDetail({ frame }) {
   const { data } = useStore();
   const [boxes, setBoxes] = useState(true);
@@ -204,17 +188,31 @@ export function FrameDetail({ frame }) {
         </div>
       )}
       {alerts.map((a) => <Link key={a.alert_id} className="inline-alert" to={`/alerts?id=${a.alert_id}`}><Severity level={a.severity} /> {a.message}</Link>)}
-      <Analysis frame={frame} />
+      {frame.activity && <h3>{cap(frame.activity)}</h3>}
+      {frame.description && <p className="lead">{frame.description}</p>}
+      {frame.assessment && <div className="reco"><h4>Analyst assessment</h4><p>{frame.assessment}</p></div>}
       <Counts counts={frame.counts} />
       <ObjectList key={frame.id} frame={frame} focus={focus} onFocus={onFocus} only={active} />
-      <dl className="facts">
-        <div><dt>Time</dt><dd>{frame.timestamp.replace("T", " ")}</dd></div>
-        <div><dt>Zone</dt><dd>{cap(frame.location)}</dd></div>
-        {frame.context?.period && <div><dt>Period</dt><dd>{cap(frame.context.period)}</dd></div>}
-        <div><dt>Altitude</dt><dd>{frame.altitude} m</dd></div>
-        <div><dt>Battery</dt><dd>{frame.battery}%</dd></div>
-        <div><dt>Drone</dt><dd>{frame.drone}</dd></div>
-      </dl>
+      {(frame.highlights?.length > 0 || frame.context?.notes?.length > 0) && <details className="disclose">
+        <summary>Scene notes</summary>
+        <div className="panel-body">
+          {frame.highlights?.length > 0 && <ul className="plain-list">{frame.highlights.map((h) => <li key={h}>{cap(h)}</li>)}</ul>}
+          {frame.context?.notes?.length > 0 && <p className="muted">{frame.context.notes.join(" ")}</p>}
+        </div>
+      </details>}
+      <details className="disclose">
+        <summary>Frame facts</summary>
+        <div className="panel-body">
+          <dl className="facts">
+            <div><dt>Time</dt><dd>{frame.timestamp.replace("T", " ")}</dd></div>
+            <div><dt>Zone</dt><dd>{cap(frame.location)}</dd></div>
+            {frame.context?.period && <div><dt>Period</dt><dd>{cap(frame.context.period)}</dd></div>}
+            <div><dt>Altitude</dt><dd>{frame.altitude} m</dd></div>
+            <div><dt>Battery</dt><dd>{frame.battery}%</dd></div>
+            <div><dt>Drone</dt><dd>{frame.drone}</dd></div>
+          </dl>
+        </div>
+      </details>
     </div>
   );
 }
@@ -281,7 +279,7 @@ export function EventList({ events, limit }) {
         <li key={e.event_id ?? i}>
           <button disabled={!byId[e.frame_id]} onClick={() => openFrame(e.frame_id)}>
             <Crop src={e.crop} type={e.object_type} />
-            <div><strong>{e.message}</strong>{e.context && <span className="muted clamp">{e.context}</span>}</div>
+            <div><strong>{e.message}</strong></div>
           </button>
         </li>
       ))}

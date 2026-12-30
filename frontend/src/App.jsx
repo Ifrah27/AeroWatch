@@ -27,6 +27,13 @@ const NAV = [
   ["/rules", "Rules", SlidersHorizontal, Rules],
   ["/detection", "Detection", ScanEye, Detection],
 ];
+const GROUPS = [
+  ["", ["/", "/alerts", "/assistant"]],
+  ["Watch", ["/videos", "/live"]],
+  ["Search", ["/frames", "/events", "/vehicles"]],
+  ["Setup", ["/rules", "/detection"]],
+];
+const PAGES = Object.fromEntries(NAV.map((item) => [item[0], item]));
 
 function useStored(key, initial) {
   const [value, setValue] = useState(() => {
@@ -102,11 +109,19 @@ export default function App() {
         <aside className={`sidebar ${menu ? "open" : ""}`}>
           <div className="brand"><Crosshair size={22} /> AeroWatch</div>
           <nav>
-            {NAV.map(([to, name, Icon]) => (
-              <NavLink key={to} to={to} end={to === "/"} onClick={() => setMenu(false)}>
-                <Icon size={18} /> <span>{name}</span>
-                {to === "/alerts" && open > 0 && <em>{open}</em>}
-              </NavLink>
+            {GROUPS.map(([label, paths]) => (
+              <div className="nav-group" key={label || "main"}>
+                {label && <p className="nav-label">{label}</p>}
+                {paths.map((to) => {
+                  const [, name, Icon] = PAGES[to];
+                  return (
+                    <NavLink key={to} to={to} end={to === "/"} onClick={() => setMenu(false)}>
+                      <Icon size={18} /> <span>{name}</span>
+                      {to === "/alerts" && open > 0 && <em>{open}</em>}
+                    </NavLink>
+                  );
+                })}
+              </div>
             ))}
           </nav>
           <div className="side-foot">

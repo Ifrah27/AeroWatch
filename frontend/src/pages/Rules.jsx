@@ -59,7 +59,7 @@ export default function Rules() {
   });
 
   return <>
-    <PageHead title="Rules" sub={`Changes apply to the live replay. Each rule waits ${cooldown_sec / 60} minutes before firing again in the same zone.`}>
+    <PageHead title="Rules" sub={`Each rule waits ${cooldown_sec / 60} minutes before firing again in the same zone.`}>
       <button className="btn" disabled={!changed} onClick={() => setOverrides(EMPTY_OVERRIDES)}>Reset</button>
       <Link className="btn primary" to="/live">Open live replay</Link>
     </PageHead>

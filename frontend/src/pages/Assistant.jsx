@@ -80,7 +80,7 @@ export default function Assistant() {
                     <span>{byId[id].clock} {cap(byId[id].location)}</span>
                   </button>))}
               </div>}
-              {m.meta.tools.length > 0 && <small className="muted">Tools used: {[...new Set(m.meta.tools)].map((t) => t.replaceAll("_", " ")).join(", ")}</small>}
+              {m.meta.tools.length > 0 && <small className="muted">Looked up {[...new Set(m.meta.tools)].map((t) => t.replaceAll("_", " ")).join(", ")}</small>}
             </>}
           </div>
         ))}

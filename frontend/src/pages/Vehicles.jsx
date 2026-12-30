@@ -27,7 +27,7 @@ export default function Vehicles() {
     ["First seen", hm(veh.visits[0].first)], ["Last seen", hm(veh.visits.map((x) => x.last).sort().at(-1))]].filter((x) => x[1]);
 
   return <>
-    <PageHead title="Vehicles" sub="Vehicles are matched by colour and type, so two similar vehicles can share one history.">
+    <PageHead title="Vehicles">
       {types.length > 1 && <select aria-label="Vehicle type" value={type} onChange={(e) => { setType(e.target.value); setVisit(0); }}>
         <option value="">All types</option>{types.map((t) => <option key={t} value={t}>{cap(t)}</option>)}
       </select>}

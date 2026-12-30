@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import VideoPlayer from "../VideoPlayer.jsx";
-import { Analysis, Counts, Crop, Empty, FrameView, PageHead, Panel, Severity, SiteMap, Swatch, Thumb, EventList } from "../components.jsx";
+import { Counts, Crop, Empty, FrameView, PageHead, Panel, Severity, SiteMap, Swatch, Thumb, EventList } from "../components.jsx";
 import { ZONE_COLORS, cap, count, vehiclesIn } from "../lib.js";
 import { useStore } from "../store.js";
 
@@ -65,51 +65,27 @@ export default function Overview() {
 
   return <>
     <PageHead title="Overview">
+      <Link className="btn" to="/assistant">Ask a question</Link>
       <Link className="btn primary" to="/live">Replay patrol</Link>
     </PageHead>
     <p className="summary">{data.summary}</p>
-
-    <section className="panel hero">
-      <div className="hero-media">
-        {clip ? <VideoPlayer clip={clip} loop={false} onEnded={() => setCi((ci + 1) % data.videos.length)} /> : <FrameView frame={shown} />}
-      </div>
-      <div className="hero-side">
-        {clip ? <>
-          <h2>{clip.clock} {cap(clip.title)}</h2>
-          <p>{clip.summary}</p>
-          <div><h4>{cap(shown.location)}</h4><Analysis frame={{ ...shown, activity: "" }} compact /></div>
-          <div className="actions">
-            <Link className="btn small primary" to={`/videos?id=${clip.id}`}>Open video</Link>
-            <button className="btn small" onClick={() => setCi((ci + 1) % data.videos.length)}>Next clip</button>
-            <button className="btn small" onClick={() => openFrame(shown.id)}>Frame details</button>
-          </div>
-        </> : <>
-          <h2>{cap(shown.location)} at {shown.clock}</h2>
-          <Analysis frame={shown} />
-          <div className="actions">
-            <button className="btn small primary" onClick={() => openFrame(shown.id)}>Frame details</button>
-            <button className="btn small" onClick={() => setFi((fi + 1) % data.frames.length)}>Next frame</button>
-          </div>
-        </>}
-      </div>
-    </section>
-
-    <div className="stats">
-      <Link to="/alerts" className="stat"><span>Open alerts</span><strong>{open.length}</strong><small>{high ? `${high} high severity` : `${data.alerts.length - open.length} reviewed`}</small></Link>
-      <Link to="/events" className="stat"><span>Events logged</span><strong>{data.events.length}</strong><small>across {count(locations.length, "zone")}</small></Link>
-      <Link to="/frames" className="stat"><span>Frames indexed</span><strong>{data.frames.length}</strong><small>{count(data.stats.length, "object type")}</small></Link>
-      <div className="stat"><span>Peak vehicles in view</span><strong>{peakVehicles}</strong><small>Peak people: {peakPeople}</small></div>
-    </div>
+    <p className="status-line">
+      <Link to="/alerts">{count(open.length, "open alert")}</Link>
+      {high > 0 && <span>{high} high severity</span>}
+      <Link to="/events">{count(data.events.length, "event")}</Link>
+      <Link to="/frames">{count(data.frames.length, "frame")}</Link>
+      <span>Peak {peakPeople} people, {peakVehicles} vehicles</span>
+    </p>
 
     <div className="grid g-main">
-      <Panel title="Priority alerts" flush action={<Link to="/alerts">All alerts</Link>}>
+      <Panel title="Needs attention" flush action={<Link to="/alerts">All alerts</Link>}>
         {!open.length ? <Empty>All alerts have been reviewed.</Empty> :
           <ul className="alert-rows">
             {open.slice(0, 4).map((a) => (
               <li key={a.alert_id}>
                 <button onClick={() => nav(`/alerts?id=${a.alert_id}`)}>
                   <Thumb frame={byId[a.frame_id]} />
-                  <div><Severity level={a.severity} /><strong>{a.message}</strong><p className="muted clamp">{byId[a.frame_id]?.description}</p><p>{a.recommendation}</p></div>
+                  <div><Severity level={a.severity} /><strong>{a.message}</strong><p className="muted clamp">{a.recommendation}</p></div>
                 </button>
               </li>
             ))}
@@ -124,6 +100,30 @@ export default function Overview() {
       </Panel>
     </div>
 
+    <section className="panel hero">
+      <div className="hero-media">
+        {clip ? <VideoPlayer clip={clip} loop={false} onEnded={() => setCi((ci + 1) % data.videos.length)} /> : <FrameView frame={shown} />}
+      </div>
+      <div className="hero-side">
+        {clip ? <>
+          <h2>{clip.clock} {cap(clip.title)}</h2>
+          <p>{clip.summary}</p>
+          <div className="actions">
+            <Link className="btn small primary" to={`/videos?id=${clip.id}`}>Open video</Link>
+            <button className="btn small" onClick={() => setCi((ci + 1) % data.videos.length)}>Next clip</button>
+            <button className="btn small" onClick={() => openFrame(shown.id)}>Frame details</button>
+          </div>
+        </> : <>
+          <h2>{cap(shown.location)} at {shown.clock}</h2>
+          <p>{shown.description}</p>
+          <div className="actions">
+            <button className="btn small primary" onClick={() => openFrame(shown.id)}>Frame details</button>
+            <button className="btn small" onClick={() => setFi((fi + 1) % data.frames.length)}>Next frame</button>
+          </div>
+        </>}
+      </div>
+    </section>
+
     <div className="grid g-main">
       <ActivityChart frames={data.frames} locations={locations} />
       <Panel title="Objects seen">
@@ -134,7 +134,6 @@ export default function Overview() {
                 <span><Swatch type={s.type} />{cap(s.type)}</span>
                 <span className="muted">{count(s.frames, "frame")}</span>
                 <div className="bar"><div style={{ width: `${(s.frames / maxPeak) * 100}%` }} /></div>
-                {s.breakdown?.length > 0 && <small className="muted span2">{s.breakdown.slice(0, 3).map((b) => b.name).join(", ")}</small>}
               </Link>
             </li>
           ))}
@@ -152,7 +151,7 @@ export default function Overview() {
     </Panel>}
 
     <Panel title="Latest events" flush action={<Link to="/events">Full log</Link>}>
-      <EventList events={[...data.events].reverse()} limit={6} />
+      <EventList events={[...data.events].reverse()} limit={5} />
     </Panel>
   </>;
 }

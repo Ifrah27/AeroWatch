@@ -51,7 +51,7 @@ export default function Frames() {
 
 
   return <>
-    <PageHead title="Frames" sub={`${count(frames.length, "frame")} and ${count(events.length, "event")} found`} />
+    <PageHead title="Frames" sub={filtered ? `${count(frames.length, "frame")} found` : count(data.frames.length, "frame")} />
     <div className="filters">
       <div className="searchbox">
         <Search size={16} />

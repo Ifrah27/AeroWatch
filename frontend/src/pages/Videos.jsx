@@ -34,7 +34,7 @@ export default function Videos() {
   const notable = [...movers, ...clip.tracks.filter((t) => !t.moving && t.type !== "car")].slice(0, 12);
 
   return <>
-    <PageHead title="Videos" sub={`${count(clips.length, "clip")} from the patrol, one per flight segment`} />
+    <PageHead title="Videos" />
     <div className="grid g-main">
       <div className="stack">
         <Panel title={`${clip.clock} ${cap(clip.title)}`}>

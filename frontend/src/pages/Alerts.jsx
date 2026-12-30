@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Check, Download } from "lucide-react";
-import { Analysis, Empty, EventList, FrameView, ObjectList, PageHead, Panel, Severity } from "../components.jsx";
+import { Empty, EventList, FrameView, PageHead, Panel, Severity } from "../components.jsx";
 import { cap, downloadCsv, ruleName } from "../lib.js";
 import { useStore } from "../store.js";
 
 export default function Alerts() {
-  const { data, byId, isReviewed, toggleReviewed, openFrame, scenario, meta } = useStore();
+  const { data, byId, isReviewed, toggleReviewed, openFrame, scenario } = useStore();
   const [params, setParams] = useSearchParams();
   const [sev, setSev] = useState("all");
   const [status, setStatus] = useState("all");
@@ -17,7 +17,6 @@ export default function Alerts() {
   if (sort === "time") list = [...list].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
   const sel = list.find((a) => String(a.alert_id) === params.get("id")) || list[0];
   const frame = sel && byId[sel.frame_id];
-  const rule = meta.rules.rules.find((r) => r.id === sel?.rule);
   const related = sel ? data.events.filter((e) => e.location === sel.location && e.timestamp <= sel.timestamp).slice(-4).reverse() : [];
 
   return <>
@@ -49,7 +48,7 @@ export default function Alerts() {
               <button className={a === sel ? "active" : ""} onClick={() => setParams({ id: a.alert_id }, { replace: true })}>
                 <div className="between"><Severity level={a.severity} />{isReviewed(a) && <span className="muted done"><Check size={14} /> Reviewed</span>}</div>
                 <strong>{a.message}</strong>
-                <span className="muted">{cap(byId[a.frame_id]?.activity || ruleName(a.rule))}</span>
+                <span className="muted">{cap(a.location)}</span>
               </button>
             </li>
           ))}
@@ -69,8 +68,6 @@ export default function Alerts() {
               <div className="span4"><dt>Evidence</dt><dd>{sel.evidence}</dd></div>
             </dl>
             {frame && <FrameView frame={frame} />}
-            {frame && <Analysis frame={frame} />}
-            {frame && rule?.objects && <ObjectList key={sel.alert_id} limit={4} frame={{ ...frame, objects: frame.objects.filter((o) => rule.objects.includes(o.type)) }} />}
             <div className="actions">
               <button className="btn" onClick={() => openFrame(sel.frame_id)}>Inspect frame</button>
               {frame?.video && <Link className="btn" to={`/videos?id=${frame.video}`}>Watch video</Link>}
