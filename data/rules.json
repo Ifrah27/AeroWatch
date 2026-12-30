@@ -50,8 +50,8 @@
     },
     {
       "id": "people_on_road", "type": "presence", "severity": "medium", "category": "safety",
-      "zone_kinds": ["road"], "objects": ["person"], "min_count": 3,
-      "message": "{subject} standing on {location}, {clock}.",
+      "zone_kinds": ["road"], "objects": ["person"], "min_count": 3, "unless_action": "walk",
+      "message": "{subject} on {location}, {clock}.",
       "recommendation": "Ask them to move to the footpath or have staff slow incoming traffic."
     },
     {

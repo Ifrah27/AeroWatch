@@ -14,6 +14,10 @@ KINDS = VEHICLES | {"person"}
 ALIASES = {**{k: k for k in KINDS}, **{k: v for k, v in SYNONYMS.items() if v in KINDS},
            "suv": "car", "sedan": "car", "hatchback": "car", "intruder": "person", "intruders": "person", "guard": "person", "worker": "person", "workers": "person"}
 COLOR_WORDS = {**{c: c for c in COLORS}, "grey": "gray", "silver": "silver"}
+# Sentence starters are capitalised, but they are not vehicle names.
+NOT_A_MODEL = {"the", "a", "an", "this", "that", "these", "those", "it", "its", "his", "her", "their",
+               "our", "my", "some", "any", "no", "there", "here", "then", "and", "or"}
+GONE = re.compile(r"\b(gone|left|departed|no longer)\b", re.I)
 
 
 BODIES = {"suv": "SUV", "sedan": "sedan", "hatchback": "hatchback", "minivan": "minivan", "pickup": "pickup truck"}
@@ -44,13 +48,13 @@ def _details(obj: dict, rest: str, tail: str) -> None:
 def parse_objects(text: str) -> list[dict]:
     """Read objects from text such as 'a blue Ford F150 truck and two people near the gate'."""
     objects = []
-    pieces = re.split(r"(,|;|\band\b|\bwith\b|\bnear\b|\bbeside\b)", text)
+    pieces = re.split(r"([,;.]|\band\b|\bwith\b|\bnear\b|\bbeside\b)", text)
     for ci in range(0, len(pieces), 2):
         clause = pieces[ci]
         tail = " " + "".join(pieces[ci + 1:ci + 3]) if ci + 2 < len(pieces) and pieces[ci + 1] in ("near", "beside") else ""
         tokens = re.findall(r"[A-Za-z0-9-]+", clause)
         low = [t.lower() for t in tokens]
-        if "no" in low[:2]:
+        if "no" in low[:2] or GONE.search(clause):
             continue
         for i, t in enumerate(low):
             kind = ALIASES.get(t)
@@ -69,7 +73,7 @@ def parse_objects(text: str) -> list[dict]:
                 elif w in WORDS:
                     n = WORDS[w]
                     break
-                elif tokens[j][0].isupper() or any(ch.isdigit() for ch in w):
+                elif w not in NOT_A_MODEL and (tokens[j][0].isupper() or any(ch.isdigit() for ch in w)):
                     model.insert(0, tokens[j])
                 else:
                     break

@@ -10,7 +10,7 @@ from aerowatch.analyst import Analyst
 from aerowatch.simulate import load_simulation
 
 
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 
 
 def load_patrol(path: Path = config.PATROL_PATH) -> dict:
@@ -30,18 +30,22 @@ def analyse(observations: list[dict], zones: dict, rules: dict | None = None) ->
     return analyst
 
 
-def ai_summary(analyst: Analyst, fallback: str) -> str:
+def ai_summary(analyst: Analyst, fallback: str, title: str = "this drone patrol") -> str:
     alerts = [a["message"] for a in sorted(analyst.alerts, key=priority)
               if a["rule"] not in ("low_altitude", "low_battery")][:5]
     notable = [e["message"] for e in analyst.events if e["kind"] in ("arrival", "activity")][:24]
-    reply = llm.ask_json(
-        "Write exactly one natural sentence (under 40 words) summarising this drone patrol for the property owner. "
+    prompt = (
+        f"Write exactly one natural sentence (under 40 words) summarising {title} for the property owner. "
         "Mention the two most important alerts and one notable vehicle movement, with their times, in your own words. "
         "Use only these facts and keep their meaning exact.\n"
         f"Overview: {fallback}\nAlerts, most important first: {json.dumps(alerts)}\nVehicle events: {json.dumps(notable)}\n"
-        'Return JSON: {"summary": "..."}',
-        max_tokens=2500, cache=True, prefer="gemini")
+        'Return JSON: {"summary": "..."}'
+    )
+    reply = llm.ask_json(prompt, max_tokens=2500, cache=True, prefer="gemini")
     text = " ".join(str(reply.get("summary", "")).split()) if isinstance(reply, dict) else ""
+    if not text:
+        reply = llm.ask_json(prompt, max_tokens=2500, prefer="groq")
+        text = " ".join(str(reply.get("summary", "")).split()) if isinstance(reply, dict) else ""
     return text if text.endswith(".") else fallback
 
 
@@ -59,7 +63,7 @@ def run(use_llm: bool = True, path: Path = config.DB_PATH) -> dict[str, Analyst]
         analyst = results[name] = analyse(obs, patrol["zones"], rules)
         summary = analyst.summary()
         if use_llm:
-            summary = ai_summary(analyst, summary)
+            summary = ai_summary(analyst, summary, title)
         metas[name] = {"title": title, "notes": notes, "summary": summary, "property": patrol["property"],
                        "source": patrol["source"], "verification": json.dumps(data.get("verification", {})), "schema": SCHEMA_VERSION}
     tmp = Path(path).with_suffix(".tmp")

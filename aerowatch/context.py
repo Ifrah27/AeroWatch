@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from collections import Counter
 
+import re
+
 from aerowatch.memory import is_distinctive, seconds
 from aerowatch.vocab import cap, count_phrase, counts, identity, join, label
 
@@ -30,7 +32,8 @@ def phrase(o: dict, named: bool = True) -> str:
     s = label(o) if named else ""
     if o.get("carrying"):
         s += f" carrying {o['carrying']}"
-    return f"{s} {doing(o)}".strip()
+    text = f"{s} {doing(o)}".strip()
+    return re.sub(r"\b(\w+)( \1\b)+", r"\1", text, flags=re.I)
 
 
 def group_phrase(objs: list[dict], limit: int = 3) -> str:

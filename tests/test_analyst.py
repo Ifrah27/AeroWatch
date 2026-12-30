@@ -116,6 +116,9 @@ def test_text_parser():
     assert [o["type"] for o in objs].count("person") == 3
     assert [o["type"] for o in objs].count("truck") == 1
     assert parse_objects("no people here") == []
+    assert parse_objects("The forecourt is empty. The pickup that waited here earlier has gone.") == []
+    truck = parse_objects("A blue Ford F150 truck waiting beside the shelter.")
+    assert truck[0]["model"] == "Ford F150" and truck[0]["color"] == "blue"
 
 
 def test_drill_scenario_fires_expected_rules():
@@ -132,6 +135,43 @@ def test_index_by_object_time_and_location(db):
     assert q(start="12:01", end="13:00") == ["12:05"]
     assert q(location="access road") == ["13:10"]
     assert len(index.query_events("patrol", query="show all truck events", path=db)) == 1
+
+
+def test_invented_zone_filter_is_dropped():
+    plan = agent.ground_plan(
+        [{"tool": "search_events", "args": {"query": "blue truck", "location": "main parking", "start": "21:30"}}],
+        "How many times did the blue truck come?", [], ["main parking", "bus station"])
+    assert plan[0]["tool"] == "vehicle_history"
+    assert "location" not in plan[0]["args"] and "start" not in plan[0]["args"]
+
+
+def test_vehicle_follow_up_keeps_only_that_vehicle_alerts():
+    alerts = [{"message": "Blue Ford F150 at bus station at night, 23:54."},
+              {"message": "Person in a dark hoodie on site at night at academy entrance, 00:00."}]
+    kept = agent.focus_alerts([("list_alerts", alerts)], "What alerts did that truck trigger?",
+                              [{"role": "assistant", "content": "The blue Ford F150 made 2 visits."}])
+    assert [a["message"] for a in kept[0][1]] == [alerts[0]["message"]]
+    assert agent.focus_alerts([("list_alerts", alerts)], "Which alert matters most?", [])[0][1] == alerts
+
+
+def test_named_zone_is_kept():
+    plan = agent.ground_plan([{"tool": "zone_report", "args": {"location": "academy entrance"}}],
+                             "What happened at the academy entrance?", [], ["academy entrance", "bus station"])
+    assert plan[0]["args"]["location"] == "academy entrance"
+
+
+def test_walking_past_on_the_road_is_not_an_alert():
+    frames = []
+    for t in ("16:57:00",):
+        o = obs(t, "access road", "three people")
+        for p in o["objects"]:
+            p["action"] = "walking"
+        frames.append(o)
+    assert "people_on_road" not in rules_fired(run(*frames))
+    standing = obs("11:06:00", "access road", "three people")
+    for p in standing["objects"]:
+        p["action"] = "standing with the group"
+    assert "people_on_road" in rules_fired(run(standing))
 
 
 def test_offline_answers(db, monkeypatch):
@@ -170,6 +210,15 @@ def test_estimated_make_does_not_split_a_vehicle_history():
     f[0]["objects"][0]["make"] = "Ford F-150"
     f[1]["objects"][0]["make"] = "Ford Ranger"
     assert len(run(*f).memory.entities) == 1
+
+
+def test_zone_change_on_the_same_trip_is_one_visit(tmp_path):
+    path = tmp_path / "drill.db"
+    index.reset(path)
+    a = analyse(load_simulation(ZONES)[1], ZONES)
+    index.save_scenario("drill", a, {"summary": a.summary()}, path)
+    trip = agent.Tools("drill", path).vehicle_history({"query": "blue truck"})["trips"]["blue Ford F150"]
+    assert trip["visits"] == 2 and trip["visit_times"] == ["21:32", "23:50 to 23:54"]
 
 
 def test_search_by_attribute(tmp_path):

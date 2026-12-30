@@ -96,6 +96,11 @@ class AlertEngine:
 
     def _presence(self, rule, obs, memory, changes):
         found = self._matching(rule, obs)
+        skip = rule.get("unless_action")
+        if skip:
+            # People who are only walking past are not the hazard this rule is for.
+            found = [o for o in found if skip not in f"{o.get('action', '')} {o.get('pose', '')}".lower()
+                     or "stand" in f"{o.get('action', '')} {o.get('pose', '')}".lower()]
         if len(found) < rule.get("min_count", 1):
             return None
         kind = found[0]["type"]

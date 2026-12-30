@@ -69,8 +69,23 @@ class Tools:
             words = set(normalise(r["label"])) | {r["type"], "vehicle", "vehicles"}
             if all(t in words for t in terms):
                 out[r["label"]].append(f"{r['location']} {r['first_seen'][11:16]}-{r['last_seen'][11:16]}")
-        return {"note": "Vehicles are matched by colour and type, so identical-looking vehicles share a history.",
-                "vehicles": dict(list(out.items())[:15])}
+        trips = {}
+        for name, rows in out.items():
+            times = sorted(r.split()[-1].split("-")[0] for r in rows)
+            groups, cur = [], []
+            for t in times:
+                if cur:
+                    prev = cur[-1]
+                    gap = (int(t[:2]) * 60 + int(t[3:])) - (int(prev[:2]) * 60 + int(prev[3:]))
+                    gap += 24 * 60 if gap < 0 else 0
+                    if gap > 40:
+                        groups.append(cur); cur = []
+                cur.append(t)
+            if cur:
+                groups.append(cur)
+            trips[name] = {"visits": len(groups), "visit_times": [" to ".join((g[0], g[-1])) if g[0] != g[-1] else g[0] for g in groups]}
+        return {"note": "Vehicles are matched by colour and type. A visit is one trip: sightings within 40 minutes count as the same visit, even if the vehicle moved between zones.",
+                "vehicles": dict(list(out.items())[:15]), "trips": trips}
 
     def object_stats(self, a):
         seen = defaultdict(Counter)
@@ -159,12 +174,61 @@ def render_locally(results: list[tuple[str, object]]) -> str:
                              + join([f"{f['time']} ({f['location']})" for f in r["frames"][:4]]) + ".")
         elif name == "vehicle_history":
             v = r["vehicles"]
-            parts.append(" ".join(f"{k}: {count_phrase(len(x), 'visit')} ({'; '.join(x[:5])})." for k, x in list(v.items())[:4])
-                         or "No followed vehicle matches that.")
+            trips = r.get("trips") or {}
+            parts.append(" ".join(
+                (f"{k}: {count_phrase(trips[k]['visits'], 'visit')} ({'; '.join(trips[k]['visit_times'])})." if k in trips
+                 else f"{k}: {count_phrase(len(x), 'visit')} ({'; '.join(x[:5])}).")
+                for k, x in list(v.items())[:4]) or "No followed vehicle matches that.")
         elif name == "zone_report":
             parts.append(r.get("error") or f"{r['location'].capitalize()} was covered {r['covered']}. Peaks: "
                          + (join([f"{k} {p}" for k, p in r["peak"].items()]) or "nothing seen") + ".")
     return " ".join(parts)
+
+
+def _mentioned(location: str, text: str) -> bool:
+    words = set(re.findall(r"[a-z0-9]+", text.lower()))
+    keys = [w for w in location.split() if w not in ("main", "road", "the")]
+    return location in text.lower() or any(w in words for w in keys)
+
+
+def ground_plan(plan: list[dict], question: str, history: list[dict] | None, locations: list[str]) -> list[dict]:
+    """Drop zone and time filters the question never asked for. The model sometimes invents them."""
+    said = question + " " + " ".join(m.get("content", "") for m in (history or [])[-4:])
+    asked_time = bool(re.search(r"\b\d{1,2}:\d{2}\b|midnight|morning|evening|afternoon|night|after|before", said, re.I))
+    cleaned = []
+    for call in plan:
+        args = dict(call.get("args") or {})
+        loc = str(args.get("location") or "").strip()
+        if loc and loc.lower() not in ("all", "any", "none") and loc in locations and not _mentioned(loc, said):
+            args.pop("location", None)
+        elif loc.lower() in ("all", "any", "none", ""):
+            args.pop("location", None)
+        if not asked_time:
+            args.pop("start", None)
+            args.pop("end", None)
+        cleaned.append({"tool": call["tool"], "args": args})
+    q = question.lower()
+    if any(w in q for w in ("fire", "smoke", "flame")) and not any(c["tool"] == "list_alerts" for c in cleaned):
+        cleaned = [{"tool": "list_alerts", "args": {}}] + cleaned
+    if any(w in q for w in ("how many times", "twice", "visit", "come back", "return")) and not any(c["tool"] == "vehicle_history" for c in cleaned):
+        query = " ".join(w for w in ("blue", "white", "black", "red", "truck", "van", "bus", "ford", "f150") if w in q or w in said.lower())
+        cleaned = [{"tool": "vehicle_history", "args": {"query": query or "truck"}}] + [c for c in cleaned if c["tool"] != "vehicle_history"]
+    return cleaned[:3]
+
+
+def focus_alerts(results: list, question: str, history: list[dict] | None) -> list:
+    """Keep a follow-up about one vehicle from listing unrelated alerts."""
+    said = (question + " " + " ".join(m.get("content", "") for m in (history or [])[-4:])).lower()
+    marks = [w for w in ("truck", "van", "bus", "ford", "f150", "pickup") if w in said]
+    if not marks or not any(w in question.lower() for w in ("alert", "recommend", "action", "that")):
+        return results
+    focused = []
+    for name, r in results:
+        if name == "list_alerts" and isinstance(r, list):
+            kept = [a for a in r if any(m in a.get("message", "").lower() for m in marks + ["ford", "f150"])]
+            r = kept or r
+        focused.append((name, r))
+    return focused
 
 
 def answer(question: str, scenario: str = "patrol", history: list[dict] | None = None, path: Path = DB_PATH) -> dict:
@@ -183,15 +247,17 @@ def answer(question: str, scenario: str = "patrol", history: list[dict] | None =
             "You plan lookups for a drone security analyst. Choose 1-3 tool calls that gather what is needed.\n"
             f"Tools:\n" + "\n".join(f"- {k}: {v}" for k, v in TOOLS.items()) +
             f"\nZones: {', '.join(tools.locations)}. Coverage: {span}.\n"
-            "Keep query to one or two words: an object type, colour, body style (suv, sedan), make or action. Omit args you do not need.\n"
+            "Keep query to one or two words: an object type, colour, body style (suv, sedan), make or action. "
+            "Set location only when the question or the conversation names that zone. Set start or end only when a time is asked. "
+            "Use vehicle_history for how many times a vehicle came. Use list_alerts for fire, smoke or what to do.\n"
             f"Conversation so far:\n{convo or '(none)'}\nQuestion: {question}\n"
             'Return JSON: {"calls": [{"tool": "...", "args": {}}]}', max_tokens=1500)
         calls = reply.get("calls") if isinstance(reply, dict) else None
         if isinstance(calls, list):
             plan = [c for c in calls[:3] if isinstance(c, dict) and c.get("tool") in TOOLS] or None
     planned = plan is not None
-    plan = plan or plan_locally(question, tools)
-    results = [(c["tool"], tools.call(c["tool"], c.get("args"))) for c in plan]
+    plan = ground_plan(plan or plan_locally(question, tools), question, history, tools.locations)
+    results = focus_alerts([(c["tool"], tools.call(c["tool"], c.get("args"))) for c in plan], question, history)
 
     frame_ids: list[int] = []
     for name, r in results:
@@ -205,7 +271,8 @@ def answer(question: str, scenario: str = "patrol", history: list[dict] | None =
         text = llm.ask(
             "You are AeroWatch, a drone security analyst talking to the property owner. Answer only from the "
             "tool results. If they do not contain the answer, say so. Be concise: at most five sentences or a short list. "
-            "Give times, places and the specific details available (which vehicle, what people were doing, earlier history). Do not mention tools or frame ids.\n"
+            "Give times, places and the specific details available (which vehicle, what people were doing, earlier history). "
+            "When the results include trips, use that visit count. Sightings a few minutes apart in different zones are one visit. Do not mention tools or frame ids.\n"
             f"Patrol summary: {summary}\nConversation so far:\n{convo or '(none)'}\n"
             f"Tool results: {json.dumps(results)[:12000]}\nQuestion: {question}", max_tokens=2000)
         if text:
